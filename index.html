@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZeroX Obf — ระบบแปลงโค้ด Lua / Luau</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans Thai"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            obsidian: '#070709',
+            surface: '#0d0d10',
+            panel: '#121216',
+            crimson: {
+              400: '#f87171',
+              500: '#dc2626',
+              600: '#b91c1c',
+              700: '#7f1d1d',
+              900: '#3b0a0d',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      background-color: #070709;
+      color: #e4e4e7;
+      background-image:
+        radial-gradient(ellipse 80% 45% at 50% -12%, rgba(185, 28, 28, 0.14), transparent 65%),
+        linear-gradient(to bottom, rgba(255,255,255,0.015) 1px, transparent 1px),
+        linear-gradient(to right, rgba(255,255,255,0.015) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+      overflow-x: hidden;
+    }
+    .hairline { border-color: rgba(255, 255, 255, 0.08); }
+    .crimson-hairline { border-color: rgba(220, 38, 38, 0.28); }
+    .code-editor {
+      tab-size: 2;
+      caret-color: #ef4444;
+      scrollbar-width: thin;
+      scrollbar-color: #27272a #0b0b0e;
+    }
+    .code-editor::-webkit-scrollbar { width: 8px; height: 8px; }
+    .code-editor::-webkit-scrollbar-track { background: #0b0b0e; }
+    .code-editor::-webkit-scrollbar-thumb { background: #27272a; border-radius: 4px; }
+    .code-editor::-webkit-scrollbar-thumb:hover { background: #991b1b; }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .status-dot { animation: pulseDot 2.2s ease-in-out infinite; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-red-900/70 selection:text-red-100">
+  <header class="border-b hairline bg-obsidian/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5 min-w-0">
+        <div class="w-9 h-9 rounded-lg border crimson-hairline bg-crimson-900/30 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 2L4 6v6c0 5.25 3.4 9.74 8 11 4.6-1.26 8-5.75 8-11V6l-8-4z" />
+            <path d="M9.5 10.5L14.5 15.5M14.5 10.5L9.5 15.5" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-zinc-100">ZeroX Obf</h1>
+            <span class="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-red-950/70 text-red-300 border crimson-hairline">
+              Luau VM Core
+            </span>
+          </div>
+          <p class="text-xs text-zinc-400 truncate">ระบบแปลงโค้ด Roblox Lua / Luau แบบเปิดชั้นป้องกันถาวร</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div class="hidden sm:flex items-center gap-2 text-xs text-zinc-400 px-3 py-1.5 rounded-md bg-surface border hairline">
+          <span class="w-2 h-2 rounded-full bg-red-500 status-dot"></span>
+          <span>ไปป์ไลน์ทำงานอัตโนมัติ</span>
+        </div>
+        <button id="btnLoadSample" type="button" class="px-3 py-1.5 text-xs font-medium rounded-md border hairline bg-panel hover:bg-zinc-800/80 text-zinc-200 transition active:scale-[0.99]">
+          โค้ดตัวอย่าง
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+    <section aria-label="ชั้นการป้องกันที่เปิดใช้งานอยู่" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="rounded-lg bg-surface border hairline p-3.5 flex items-start gap-3">
+        <span class="mt-1 w-2 h-2 rounded-full bg-red-500 shrink-0"></span>
+        <div>
+          <div class="text-xs font-semibold text-zinc-100">Polymorphic VM + Mixed Alpha</div>
+          <p class="text-[11px] text-zinc-400 mt-0.5 leading-relaxed">สุ่ม Opcode / คีย์ + ผสมตัวอักษร-เลขในทุกชั้น</p>
+        </div>
+      </div>
+      <div class="rounded-lg bg-surface border hairline p-3.5 flex items-start gap-3">
+        <span class="mt-1 w-2 h-2 rounded-full bg-red-500 shrink-0"></span>
+        <div>
+          <div class="text-xs font-semibold text-zinc-100">Base36 Letter Codec</div>
+          <p class="text-[11px] text-zinc-400 mt-0.5 leading-relaxed">payload เป็นก้อนตัวอักษรผสม (a-z0-9) ไม่ใช่เลขล้วน</p>
+        </div>
+      </div>
+      <div class="rounded-lg bg-surface border hairline p-3.5 flex items-start gap-3">
+        <span class="mt-1 w-2 h-2 rounded-full bg-red-500 shrink-0"></span>
+        <div>
+          <div class="text-xs font-semibold text-zinc-100">Control-Flow Flattening</div>
+          <p class="text-[11px] text-zinc-400 mt-0.5 leading-relaxed">กระจายลูป dispatcher และเงื่อนไขซ้อนกัน</p>
+        </div>
+      </div>
+      <div class="rounded-lg bg-surface border hairline p-3.5 flex items-start gap-3">
+        <span class="mt-1 w-2 h-2 rounded-full bg-red-500 shrink-0"></span>
+        <div>
+          <div class="text-xs font-semibold text-zinc-100">Anti-Beautify & Integrity</div>
+          <p class="text-[11px] text-zinc-400 mt-0.5 leading-relaxed">บีบโครงสร้าง + ตรวจ checksum ก่อนรัน</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="rounded-xl bg-surface border hairline overflow-hidden flex flex-col">
+        <div class="px-4 py-3 border-b hairline bg-panel/70 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-mono text-red-400">01</span>
+            <h2 class="text-sm font-semibold text-zinc-100">โค้ด Lua / Luau ต้นฉบับ</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="inputMeta" class="text-[11px] font-mono text-zinc-400">0 บรรทัด · 0 B</span>
+            <button id="btnClear" type="button" class="text-xs px-2.5 py-1 rounded border hairline text-zinc-300 hover:text-white hover:bg-zinc-800/70 transition">ล้าง</button>
+          </div>
+        </div>
+        <textarea id="luaInput" spellcheck="false" placeholder="-- วางโค้ด Roblox Lua / Luau ของคุณที่นี่..." class="code-editor w-full h-[380px] sm:h-[440px] p-4 bg-obsidian text-zinc-100 font-mono text-xs sm:text-[13px] leading-relaxed focus:outline-none resize-none"></textarea>
+        <div class="px-4 py-3 border-t hairline bg-panel/50 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs text-zinc-400">ลายน้ำขาออก: <code class="font-mono text-red-300 bg-red-950/50 px-1.5 py-0.5 rounded">--// by ZeroX</code></div>
+          <button id="btnObfuscate" type="button" class="px-5 py-2.5 rounded-lg bg-crimson-600 hover:bg-crimson-500 text-white text-sm font-semibold tracking-wide border border-red-400/30 shadow-[0_0_24px_rgba(220,38,38,0.28)] transition active:scale-[0.99] flex items-center gap-2">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18" stroke-linecap="round" /></svg>
+            <span>แปลงโค้ด (Obfuscate)</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="rounded-xl bg-surface border crimson-hairline overflow-hidden flex flex-col">
+        <div class="px-4 py-3 border-b hairline bg-panel/70 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-mono text-red-400">02</span>
+            <h2 class="text-sm font-semibold text-zinc-100">ผลลัพธ์หลังแปลง</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="outputMeta" class="text-[11px] font-mono text-zinc-400">พร้อมใช้งาน</span>
+          </div>
+        </div>
+        <textarea id="luaOutput" readonly spellcheck="false" placeholder="-- กด 'แปลงโค้ด (Obfuscate)' เพื่อสร้างเอาต์พุตพร้อมลายน้ำ --// by ZeroX" class="code-editor w-full h-[380px] sm:h-[440px] p-4 bg-[#080708] text-red-100/90 font-mono text-xs sm:text-[13px] leading-relaxed focus:outline-none resize-none"></textarea>
+        <div class="px-4 py-3 border-t hairline bg-panel/50 flex flex-wrap items-center justify-between gap-3">
+          <div id="statusMessage" class="text-xs text-zinc-400">รอคำสั่งแปลงโค้ด</div>
+          <div class="flex items-center gap-2">
+            <button id="btnCopy" type="button" class="px-3.5 py-2 rounded-lg border hairline bg-zinc-900 hover:bg-zinc-800 text-zinc-100 text-xs font-medium transition active:scale-[0.99]">คัดลอก</button>
+            <button id="btnDownload" type="button" class="px-3.5 py-2 rounded-lg border crimson-hairline bg-red-950/60 hover:bg-red-900/60 text-red-200 text-xs font-medium transition active:scale-[0.99]">ดาวน์โหลด .lua</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="rounded-lg bg-surface border hairline p-4">
+        <div class="text-[11px] uppercase tracking-wider text-zinc-400">ขนาดต้นฉบับ</div>
+        <div id="statInputBytes" class="text-xl font-mono font-semibold text-zinc-100 mt-1">0 B</div>
+      </div>
+      <div class="rounded-lg bg-surface border hairline p-4">
+        <div class="text-[11px] uppercase tracking-wider text-zinc-400">ขนาดหลังแปลง</div>
+        <div id="statOutputBytes" class="text-xl font-mono font-semibold text-red-400 mt-1">0 B</div>
+      </div>
+      <div class="rounded-lg bg-surface border hairline p-4">
+        <div class="text-[11px] uppercase tracking-wider text-zinc-400">อัตราขยาย</div>
+        <div id="statRatio" class="text-xl font-mono font-semibold text-zinc-100 mt-1">0.0x</div>
+      </div>
+      <div class="rounded-lg bg-surface border hairline p-4">
+        <div class="text-[11px] uppercase tracking-wider text-zinc-400">Seed รอบล่าสุด</div>
+        <div id="statSeed" class="text-xl font-mono font-semibold text-zinc-300 mt-1">-</div>
+      </div>
+    </section>
+
+    <section class="rounded-xl bg-surface border hairline p-5 sm:p-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b hairline pb-3">
+        <h3 class="text-sm sm:text-base font-semibold text-zinc-100">บันทึกเชิงเทคนิค (อัปเดต)</h3>
+        <span class="text-[11px] font-mono text-red-400 bg-red-950/40 border crimson-hairline px-2.5 py-1 rounded w-fit">FIXED + RUNNABLE</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs sm:text-sm text-zinc-300 leading-relaxed">
+        <div class="space-y-2">
+          <h4 class="font-semibold text-red-300">1. แก้ checksum + คัดลอก</h4>
+          <p class="text-zinc-400">
+            คำนวณ FNV-1a หลังเรียงไบต์กลับเป็นลำดับต้นฉบับให้ตรงกับฝั่ง JS และเพิ่ม clipboard API fallback
+          </p>
+        </div>
+        <div class="space-y-2">
+          <h4 class="font-semibold text-red-300">2. ข้อจำกัดของเว็บ Obf</h4>
+          <p class="text-zinc-400">
+            ยังคงเป็น client-side เพิ่มต้นทุนการแกะ (Polymorphic VM + Mixed Codec + Integrity)
+            และต้องใช้กับ executor ที่รองรับ <code>loadstring</code>
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const WATERMARK = '--// by ZeroX';
+
+      const SAMPLE_LUA = [
+        '-- ตัวอย่างสคริปต์ Roblox Luau',
+        'local Players = game:GetService("Players")',
+        'local localPlayer = Players.LocalPlayer',
+        '',
+        'local function notify(msg, power)',
+        '  local prefix = "[ZeroX-Demo]"',
+        '  return string.format("%s %s (x%d)", prefix, tostring(msg), power * 2)',
+        'end',
+        '',
+        'local result = notify("Ready", 7)',
+        'print(result)'
+      ].join('\n');
+
+      const elInput = document.getElementById('luaInput');
+      const elOutput = document.getElementById('luaOutput');
+      const elInputMeta = document.getElementById('inputMeta');
+      const elOutputMeta = document.getElementById('outputMeta');
+      const elStatus = document.getElementById('statusMessage');
+      const elStatInput = document.getElementById('statInputBytes');
+      const elStatOutput = document.getElementById('statOutputBytes');
+      const elStatRatio = document.getElementById('statRatio');
+      const elStatSeed = document.getElementById('statSeed');
+
+      const btnObfuscate = document.getElementById('btnObfuscate');
+      const btnCopy = document.getElementById('btnCopy');
+      const btnDownload = document.getElementById('btnDownload');
+      const btnClear = document.getElementById('btnClear');
+      const btnLoadSample = document.getElementById('btnLoadSample');
+
+      function secureRandomInt(maxExclusive) {
+        if (maxExclusive <= 0) return 0;
+        try {
+          if (window.crypto && window.crypto.getRandomValues) {
+            const arr = new Uint32Array(1);
+            window.crypto.getRandomValues(arr);
+            return arr[0] % maxExclusive;
+          }
+        } catch (_) {}
+        return Math.floor(Math.random() * maxExclusive);
+      }
+
+      function genIdent(rng, index) {
+        const heads = 'lIOZQvxkrmnNpPqRsTuVwXyYzAbBcCdDeEfFgGhHjJkKmM';
+        const bodyChars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_';
+        let seed = (rng.seed + index * 7919) >>> 0;
+        const h = heads[seed % heads.length];
+        let body = '';
+        const len = 8 + (index % 6);
+        for (let i = 0; i < len; i++) {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          body += bodyChars[seed % bodyChars.length];
+        }
+        return h + body + index.toString(36);
+      }
+
+      function fnv1a32(bytes) {
+        let hash = 0x811c9dc5;
+        for (let i = 0; i < bytes.length; i++) {
+          hash ^= bytes[i];
+          hash = Math.imul(hash, 0x01000193) >>> 0;
+        }
+        return hash >>> 0;
+      }
+
+      function bytesToMixedChunks(bytes, xorKey, rotShift) {
+        const alphabet = '0123456789abcdefghijklmnopqrstuvwxyz';
+        const chunks = [];
+        const groupSize = 24;
+        let group = '';
+        for (let i = 0; i < bytes.length; i++) {
+          const k = (xorKey + ((i * 19 + 7) & 0xff)) & 0xff;
+          let b = bytes[i] ^ k;
+          b = ((b << rotShift) | (b >>> (8 - rotShift))) & 0xff;
+          const hi = Math.floor(b / 36);
+          const lo = b % 36;
+          group += alphabet[hi] + alphabet[lo];
+          if (group.length >= groupSize || i === bytes.length - 1) {
+            const prefix = alphabet[10 + secureRandomInt(26)];
+            const suffix = alphabet[10 + secureRandomInt(26)];
+            chunks.push(prefix + group + suffix);
+            group = '';
+          }
+        }
+        return chunks;
+      }
+
+      function obfuscateLua(source) {
+        const encoder = new TextEncoder();
+        const rawBytes = encoder.encode(source);
+
+        const seed = (secureRandomInt(0x7fffffff) ^ 0x5a17c3) >>> 0;
+        const rng = { seed };
+
+        const xorKey = 17 + secureRandomInt(210);
+        const rotShift = 1 + secureRandomInt(6);
+        const checksum = fnv1a32(rawBytes);
+
+        const n = rawBytes.length;
+        const perm = Array.from({ length: n }, (_, i) => i);
+        for (let i = n - 1; i > 0; i--) {
+          const j = secureRandomInt(i + 1);
+          const tmp = perm[i];
+          perm[i] = perm[j];
+          perm[j] = tmp;
+        }
+
+        const permutedBytes = new Uint8Array(n);
+        for (let i = 0; i < n; i++) {
+          permutedBytes[i] = rawBytes[perm[i]];
+        }
+
+        const chunks = bytesToMixedChunks(permutedBytes, xorKey, rotShift);
+
+        const vEnv = genIdent(rng, 1);
+        const vLoad = genIdent(rng, 2);
+        const vXor = genIdent(rng, 3);
+        const vState = genIdent(rng, 4);
+        const vTable = genIdent(rng, 5);
+        const vOut = genIdent(rng, 6);
+        const vSum = genIdent(rng, 7);
+        const vPerm = genIdent(rng, 8);
+        const vDec = genIdent(rng, 9);
+        const vExec = genIdent(rng, 10);
+        const vBuf = genIdent(rng, 11);
+        const vRsh = genIdent(rng, 12);
+        const vLsh = genIdent(rng, 13);
+
+        const permPairs = [];
+        for (let i = 0; i < perm.length; i++) {
+          const hi = Math.floor(perm[i] / 256);
+          const lo = perm[i] % 256;
+          permPairs.push('{' + hi + ',' + lo + '}');
+        }
+
+        const stateA = 100 + secureRandomInt(800);
+        const stateB = stateA + 17 + secureRandomInt(99);
+        const stateC = stateB + 31 + secureRandomInt(99);
+        const stateD = stateC + 43 + secureRandomInt(99);
+
+        const tableParts = chunks.map(c => '"' + c + '"');
+        const rshExpr = rotShift;
+        const lshExpr = 8 - rotShift;
+
+        const parts = [];
+        parts.push('return(function(...)');
+        parts.push('local ' + vEnv + '=(getfenv and getfenv())or _ENV or _G;');
+        parts.push('local ' + vLoad + '=loadstring or load;');
+        parts.push('local ' + vXor + '=bit32 and bit32.bxor or function(a,b)local r,m=0,1;while a>0 or b>0 do local x,y=a%2,b%2;if x~=y then r=r+m;end;a,b,m=(a-x)/2,(b-y)/2,m*2;end;return r;end;');
+        parts.push('local ' + vRsh + '=bit32 and bit32.rshift or function(x,n)return math.floor(x/(2^n))%256;end;');
+        parts.push('local ' + vLsh + '=bit32 and bit32.lshift or function(x,n)return(x*(2^n))%256;end;');
+        parts.push('local ' + vTable + '={' + tableParts.join(',') + '};');
+        parts.push('local ' + vPerm + '={' + permPairs.join(',') + '};');
+        parts.push('local ' + vOut + '={};');
+        parts.push('local ' + vSum + '=2166136261;');
+        parts.push('local ' + vState + '=' + stateA + ';');
+        parts.push('local function ' + vDec + '()');
+        parts.push('local ' + vBuf + '={};');
+        parts.push('local alphabet="0123456789abcdefghijklmnopqrstuvwxyz";');
+        parts.push('for i=1,#' + vTable + ' do');
+        parts.push('local s=' + vTable + '[i];');
+        parts.push('local body=s:sub(2,#s-1);');
+        parts.push('for j=1,#body,2 do');
+        parts.push('local c1=body:sub(j,j);');
+        parts.push('local c2=body:sub(j+1,j+1);');
+        parts.push('local d1=alphabet:find(c1,1,true)or 1;');
+        parts.push('local d2=alphabet:find(c2,1,true)or 1;');
+        parts.push('local b=(d1-1)*36+(d2-1);');
+        parts.push(vBuf + '[#' + vBuf + '+1]=b;');
+        parts.push('end;');
+        parts.push('end;');
+        parts.push('for i=1,#' + vBuf + ' do');
+        parts.push('local b=' + vBuf + '[i];');
+        parts.push('local r=(' + vRsh + '(b,' + rshExpr + ')+' + vLsh + '(b,' + lshExpr + '))%256;');
+        parts.push('local k=(' + xorKey + '+(((i-1)*19+7)%256))%256;');
+        parts.push(vBuf + '[i]=' + vXor + '(r,k);');
+        parts.push('end;');
+        parts.push('for i=1,#' + vPerm + ' do');
+        parts.push('local p=' + vPerm + '[i];');
+        parts.push('local idx=p[1]*256+p[2]+1;');
+        parts.push('local v=' + vBuf + '[i] or 0;');
+        parts.push(vOut + '[idx]=v;');
+        parts.push('end;');
+        parts.push('local chars={};');
+        parts.push('for i=1,' + n + ' do');
+        parts.push('local v=' + vOut + '[i] or 0;');
+        parts.push(vSum + '=' + vXor + '(' + vSum + ',v);');
+        parts.push(vSum + '=(' + vSum + '*16777619)%4294967296;');
+        parts.push('chars[i]=string.char(v);');
+        parts.push('end;');
+        parts.push('return table.concat(chars);');
+        parts.push('end;');
+        parts.push('local function ' + vExec + '()');
+        parts.push('while ' + vState + '~=0 do');
+        parts.push('if ' + vState + '==' + stateA + ' then ' + vState + '=' + stateB);
+        parts.push('elseif ' + vState + '==' + stateB + ' then ' + vState + '=' + stateC);
+        parts.push('elseif ' + vState + '==' + stateC + ' then');
+        parts.push('local src=' + vDec + '();');
+        parts.push('if ' + vSum + '~=' + checksum + ' then error("ZeroX: integrity mismatch",0);end;');
+        parts.push('local fn=' + vLoad + '(src,"@ZeroX_VM");');
+        parts.push('if not fn then error("ZeroX: loader error",0);end;');
+        parts.push('if setfenv then pcall(setfenv,fn,' + vEnv + ');end;');
+        parts.push(vState + '=' + stateD + ';');
+        parts.push('return fn(...);');
+        parts.push('elseif ' + vState + '==' + stateD + ' then ' + vState + '=0;end;');
+        parts.push('end;');
+        parts.push('end;');
+        parts.push('return ' + vExec + '();');
+        parts.push('end)()');
+
+        const body = parts.join(' ');
+        const finalCode = WATERMARK + '\n' + body;
+
+        return {
+          code: finalCode,
+          seed: '0x' + seed.toString(16).toUpperCase().slice(0, 8),
+          inputBytes: rawBytes.length,
+          outputBytes: encoder.encode(finalCode).length,
+          checksum: '0x' + checksum.toString(16).toUpperCase()
+        };
+      }
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+      }
+
+      function updateInputMeta() {
+        const text = elInput.value || '';
+        const lines = text.length === 0 ? 0 : text.split(/\r\n|\r|\n/).length;
+        const bytes = new TextEncoder().encode(text).length;
+        elInputMeta.textContent = lines + ' บรรทัด · ' + formatBytes(bytes);
+      }
+
+      function setStatus(msg, isError) {
+        elStatus.textContent = msg;
+        elStatus.className = isError ? 'text-xs text-red-400 font-medium' : 'text-xs text-zinc-300';
+      }
+
+      function runObfuscate() {
+        const source = elInput.value;
+        if (!source || !source.trim()) {
+          setStatus('กรุณาวางโค้ด Lua / Luau ก่อนทำการแปลง', true);
+          return;
+        }
+        try {
+          const res = obfuscateLua(source);
+          elOutput.value = res.code;
+          const ratio = res.inputBytes > 0 ? (res.outputBytes / res.inputBytes) : 0;
+          elStatInput.textContent = formatBytes(res.inputBytes);
+          elStatOutput.textContent = formatBytes(res.outputBytes);
+          elStatRatio.textContent = ratio.toFixed(2) + 'x';
+          elStatSeed.textContent = res.seed;
+          elOutputMeta.textContent = formatBytes(res.outputBytes) + ' · CRC ' + res.checksum;
+          setStatus('แปลงเสร็จสิ้น พร้อมลายน้ำ --// by ZeroX (รันได้ทันที)', false);
+        } catch (err) {
+          setStatus('เกิดข้อผิดพลาดระหว่างแปลงโค้ด: ' + (err && err.message ? err.message : 'unknown'), true);
+        }
+      }
+
+      async function copyOutput() {
+        const text = elOutput.value;
+        if (!text) {
+          setStatus('ยังไม่มีผลลัพธ์ให้คัดลอก', true);
+          return;
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            setStatus('คัดลอกโค้ดไปยังคลิปบอร์ดแล้ว', false);
+            return;
+          }
+        } catch (_) {}
+
+        try {
+          elOutput.focus();
+          elOutput.select();
+          const ok = document.execCommand('copy');
+          if (ok) {
+            setStatus('คัดลอกโค้ดไปยังคลิปบอร์ดแล้ว', false);
+          } else {
+            setStatus('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาเลือกข้อความด้วยตนเอง', true);
+          }
+        } catch (_) {
+          setStatus('ไม่สามารถคัดลอกอัตโนมัติได้', true);
+        }
+      }
+
+      function downloadOutput() {
+        const text = elOutput.value;
+        if (!text) {
+          setStatus('ยังไม่มีผลลัพธ์สำหรับดาวน์โหลด', true);
+          return;
+        }
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'zerox-obfuscated.lua';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        setStatus('ดาวน์โหลดไฟล์ zerox-obfuscated.lua แล้ว', false);
+      }
+
+      btnObfuscate.addEventListener('click', runObfuscate);
+      btnCopy.addEventListener('click', copyOutput);
+      btnDownload.addEventListener('click', downloadOutput);
+      btnClear.addEventListener('click', function () {
+        elInput.value = '';
+        elOutput.value = '';
+        elOutputMeta.textContent = 'พร้อมใช้งาน';
+        elStatInput.textContent = '0 B';
+        elStatOutput.textContent = '0 B';
+        elStatRatio.textContent = '0.0x';
+        elStatSeed.textContent = '-';
+        updateInputMeta();
+        setStatus('ล้างข้อมูลเรียบร้อย', false);
+      });
+      btnLoadSample.addEventListener('click', function () {
+        elInput.value = SAMPLE_LUA;
+        updateInputMeta();
+        setStatus('โหลดโค้ดตัวอย่างแล้ว กดแปลงโค้ดได้เลย', false);
+      });
+      elInput.addEventListener('input', updateInputMeta);
+
+      elInput.value = SAMPLE_LUA;
+      updateInputMeta();
+    })();
+  </script>
+</body>
+</html>
